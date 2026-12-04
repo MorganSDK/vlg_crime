@@ -1,0 +1,75 @@
+# Красноармейский | Новости
+Прототип Android-приложения. Встроенный браузер открывает публичную ленту Telegram и страницу MAX. Это не собственный сервер и не объединённая лента. MAX может требовать авторизацию или внешнее приложение. Медиа и доступность зависят от источников. Нет push-уведомлений, офлайн-кэша или переключателя темы. Оболочка тёмная.
+
+## Сборка без Android Studio
+1. Создайте репозиторий на GitHub, распакуйте архив и загрузите все файлы, включая скрытую папку .github, в корень репозитория (например, через git push).
+2. Откройте Actions → Build Android APK → Run workflow (или дождитесь сборки после push).
+3. В успешном запуске скачайте артефакт Krasnoarmeyskiy-APK, распакуйте его и установите app-debug.apk на Android. Разрешение установки из этого источника может потребоваться.
+
+Локально: JDK 17, Gradle 8.9, Android SDK 35, команда gradle assembleDebug.
+Сборка не проверена в исходной среде: Android SDK отсутствует. Debug APK предназначен для тестов; для публичного распространения нужен собственный постоянный ключ подписи и release-сборка. Не публикуйте ключ. Для полноценной новостной ленты нужен сервер с разрешённым доступом к API каналов.
+
+plugins { id 'com.android.application' version '8.7.3' apply false }
+
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+rootProject.name = 'VlgNews'
+include ':app'
+
+plugins { id 'com.android.application' }
+android {
+ namespace 'ru.vlgcrime.news'
+ compileSdk 35
+ defaultConfig { applicationId 'ru.vlgcrime.news'; minSdk 23; targetSdk 34; versionCode 1; versionName '1.0' }
+}
+
+package ru.vlgcrime.news;
+import android.app.Activity;
+import android.os.Bundle;
+import android.content.Intent;
+import android.net.Uri;
+import android.graphics.Color;
+import android.view.View;
+import android.webkit.*;
+import android.widget.*;
+public class MainActivity extends Activity {
+ private WebView web; private TextView status; private String current="https://t.me/s/vlg_crime";
+ private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density);}
+ @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(Color.rgb(20,34,53));getWindow().setNavigationBarColor(Color.rgb(20,34,53));
+ LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(Color.rgb(20,34,53));
+ TextView title=new TextView(this);title.setText("КРАСНОАРМЕЙСКИЙ\nВолгоград • Новости района");title.setTextColor(Color.WHITE);title.setTextSize(20);title.setPadding(dp(16),dp(14),dp(16),dp(12));root.addView(title);
+ LinearLayout tabs=new LinearLayout(this);add(tabs,"Telegram",()->load("https://t.me/s/vlg_crime"));add(tabs,"MAX",()->load("https://max.ru/vlg_crime"));add(tabs,"↻",()->load(current));root.addView(tabs);
+ status=new TextView(this);status.setTextColor(Color.WHITE);status.setPadding(dp(12),dp(6),dp(12),dp(6));root.addView(status);
+ web=new WebView(this);web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+ web.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){Uri u=r.getUrl();String h=u.getHost();if("https".equals(u.getScheme())&&("t.me".equals(h)||"max.ru".equals(h)))return false; if("https".equals(u.getScheme())||"tg".equals(u.getScheme())||"max".equals(u.getScheme())){try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception e){status.setText("Нет приложения для открытия ссылки");}}return true;}@Override public void onPageFinished(WebView v,String url){if(status.getText().toString().equals("Загрузка…"))status.setText("Онлайн • Обновить ↻");}@Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(r.isForMainFrame())status.setText("Лента недоступна. Обновите или откройте источник.");}@Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse e){if(r.isForMainFrame())status.setText("Источник недоступен: HTTP "+e.getStatusCode());}});
+ root.addView(web,new LinearLayout.LayoutParams(-1,0,1));LinearLayout bottom=new LinearLayout(this);add(bottom,"Открыть источник",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(current)));}catch(Exception e){status.setText("Браузер недоступен");}});add(bottom,"Поделиться",()->{Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,current);startActivity(Intent.createChooser(i,"Поделиться"));});root.addView(bottom);setContentView(root);load(current);}
+ private void add(LinearLayout row,String text,Runnable action){Button b=new Button(this);b.setText(text);b.setAllCaps(false);b.setOnClickListener(v->action.run());row.addView(b,new LinearLayout.LayoutParams(0,-2,1));}
+ private void load(String url){current=url;status.setText("Загрузка…");web.loadUrl(url);}
+ @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
+}
+
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="#142235" android:pathData="M0,0H108V108H0Z"/><path android:fillColor="#E84646" android:pathData="M16,16H92V92H16Z"/><path android:fillColor="#FFFFFF" android:pathData="M32,30H43V49L63,30H77L53,54L79,78H63L43,59V78H32Z"/></vector>
+
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"><uses-permission android:name="android.permission.INTERNET"/><application android:label="Красноармейский | Новости" android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false" android:icon="@drawable/logo"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>
+
+name: Build Android APK
+on: [workflow_dispatch, push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Krasnoarmeyskiy-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
