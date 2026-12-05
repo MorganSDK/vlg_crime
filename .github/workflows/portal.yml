@@ -1,0 +1,41 @@
+name: Publish news website
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/15 * * * *'
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: portal
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests beautifulsoup4
+      - name: Sync public Telegram posts
+        run: python scripts/sync.py
+        continue-on-error: true
+      - name: Preserve feed history
+        run: |
+          git config user.name 'News Bot'
+          git config user.email 'news-bot@users.noreply.github.com'
+          git add site/feed.json
+          if ! git diff --cached --quiet; then git commit -m 'Update news feed'; git push; fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deployment
